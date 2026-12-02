@@ -9,11 +9,14 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { RestaurantService } from './restaurant.service';
 import { CreateCommandeDto, AjouterLignesDto } from './dto/create-commande.dto';
 
 @Controller('restaurant')
-@UseGuards(JwtAuthGuard)
+@Roles('admin', 'manager', 'barman', 'serveur', 'caissier')
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class RestaurantController {
   constructor(private readonly restaurantService: RestaurantService) {}
 

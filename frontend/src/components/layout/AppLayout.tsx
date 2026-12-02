@@ -39,83 +39,48 @@ import { startTour } from "../../hooks/useTour";
 
 const { Header, Sider, Content } = Layout;
 
+// Rôles par périmètre
+const RECEPTION = ["admin", "manager", "receptionniste"];
+const BAR       = ["admin", "manager", "barman", "serveur", "caissier"];
+const ADMIN     = ["admin", "manager"];
+
 const allMenuItems = [
   { key: "/dashboard", icon: <DashboardOutlined />, label: "Dashboard" },
   {
     type: "group",
     label: "Operations",
     children: [
-      { key: "/hotel", icon: <HomeOutlined />, label: "Hotel" },
-      {
-        key: "/restaurant",
-        icon: <CoffeeOutlined />,
-        label: "Bar & Restaurant",
-      },
-      {
-        key: "/piscine",
-        icon: <SafetyCertificateOutlined />,
-        label: "Piscine",
-      },
-      {
-        key: "/salle-fete",
-        icon: <CalendarOutlined />,
-        label: "Salle de fete",
-      },
+      { key: "/hotel",      icon: <HomeOutlined />,              label: "Hotel",          roles: RECEPTION },
+      { key: "/restaurant", icon: <CoffeeOutlined />,            label: "Bar & Restaurant" },
+      { key: "/piscine",    icon: <SafetyCertificateOutlined />, label: "Piscine",        roles: RECEPTION },
+      { key: "/salle-fete", icon: <CalendarOutlined />,          label: "Salle de fete",  roles: RECEPTION },
     ],
   },
   {
     type: "group",
     label: "Caisse",
     children: [
-      { key: "/caisse-hotel", icon: <BankOutlined />, label: "Caisse Hotel" },
-      {
-        key: "/caisse-restaurant",
-        icon: <BankOutlined />,
-        label: "Caisse Restaurant",
-      },
+      { key: "/caisse-hotel",      icon: <BankOutlined />, label: "Caisse Hotel",      roles: RECEPTION },
+      { key: "/caisse-restaurant", icon: <BankOutlined />, label: "Caisse Restaurant", roles: BAR },
     ],
   },
   {
     type: "group",
     label: "Gestion",
     children: [
-      { key: "/clients", icon: <TeamOutlined />, label: "Clients" },
-      {
-        key: "/produits",
-        icon: <ShoppingOutlined />,
-        label: "Produits & Stock",
-      },
-      {
-        key: "/personnel",
-        icon: <UserOutlined />,
-        label: "Personnel",
-        roles: ["admin", "manager"],
-      },
+      { key: "/clients",  icon: <TeamOutlined />,    label: "Clients",         roles: RECEPTION },
+      { key: "/produits", icon: <ShoppingOutlined />, label: "Produits & Stock", roles: BAR },
+      { key: "/personnel", icon: <UserOutlined />,   label: "Personnel",       roles: ADMIN },
     ],
   },
   {
     type: "group",
     label: "Finance & Admin",
-    roles: ["admin", "manager"],
+    roles: ADMIN,
     children: [
-      {
-        key: "/comptabilite",
-        icon: <AccountBookOutlined />,
-        label: "Comptabilite",
-        roles: ["admin", "manager"],
-      },
-      {
-        key: "/rapports",
-        icon: <BarChartOutlined />,
-        label: "Rapports",
-        roles: ["admin", "manager"],
-      },
-      {
-        key: "/parametres",
-        icon: <SettingOutlined />,
-        label: "Paramètres",
-        roles: ["admin", "manager"],
-      },
+      { key: "/comptabilite", icon: <AccountBookOutlined />, label: "Comptabilite", roles: ADMIN },
+      { key: "/rapports",     icon: <BarChartOutlined />,    label: "Rapports",     roles: ADMIN },
+      { key: "/parametres",   icon: <SettingOutlined />,     label: "Paramètres",   roles: ADMIN },
     ],
   },
 ];

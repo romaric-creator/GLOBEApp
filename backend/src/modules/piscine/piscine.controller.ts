@@ -10,6 +10,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { PiscineService } from './piscine.service';
 import { CheckoutPiscineDto, CreateTicketPiscineDto } from './dto/create-ticket.dto';
 import { CreateAbonnementDto } from './dto/create-abonnement.dto';
@@ -19,7 +21,8 @@ import {
 } from './dto/create-accessoire.dto';
 
 @Controller('piscine')
-@UseGuards(JwtAuthGuard)
+@Roles('admin', 'manager', 'receptionniste')
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class PiscineController {
   constructor(private readonly piscineService: PiscineService) {}
 

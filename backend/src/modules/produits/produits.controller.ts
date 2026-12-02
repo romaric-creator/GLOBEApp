@@ -17,9 +17,12 @@ import { CreateCategorieDto } from './dto/create-categorie.dto';
 import { CreateMouvementDto } from './dto/create-mouvement.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
 
 @Controller('produits')
-@UseGuards(JwtAuthGuard)
+@Roles('admin', 'manager', 'barman', 'serveur', 'caissier')
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class ProduitsController {
   constructor(private readonly produitsService: ProduitsService) {}
 

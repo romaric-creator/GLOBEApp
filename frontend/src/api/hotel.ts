@@ -106,6 +106,21 @@ export const hotelApi = {
   getReservationFacture: (reservationId: string) =>
     axios.get<FactureSejour>(`/hotel/reservations/${reservationId}/facture`).then((r) => r.data),
 
+  // Check-in Express
+  checkinExpress: (data: {
+    chambreId: string;
+    clientId: string;
+    typeReservation?: TypeReservation;
+    dateArrivee: string;
+    nbNuits?: number;
+    nbPersonnes: number;
+    heureArrivee?: string;
+    heureDepart?: string;
+    notes?: string;
+    montantPaye?: number;
+    moyenPaiement?: string;
+  }) => axios.post('/hotel/reservations/express', data).then((r) => r.data),
+
   // Stats
   getStats: () => axios.get<HotelStats>('/hotel/stats').then((r) => r.data),
 };

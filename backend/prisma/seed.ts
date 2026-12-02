@@ -55,6 +55,24 @@ async function main() {
     create: { nom: 'caissier', description: 'Caissier' },
   });
 
+  await prisma.role.upsert({
+    where: { nom: 'barman' },
+    update: {},
+    create: { nom: 'barman', description: 'Barman / Serveur bar' },
+  });
+
+  await prisma.role.upsert({
+    where: { nom: 'serveur' },
+    update: {},
+    create: { nom: 'serveur', description: 'Serveur restaurant' },
+  });
+
+  await prisma.role.upsert({
+    where: { nom: 'manager' },
+    update: {},
+    create: { nom: 'manager', description: 'Manager' },
+  });
+
   // Admin user
   const passwordHash = await bcrypt.hash('admin123', 10);
   await prisma.user.create({

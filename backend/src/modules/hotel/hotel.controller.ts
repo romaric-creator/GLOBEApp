@@ -11,13 +11,17 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { HotelService } from './hotel.service';
 import { CreateChambreDto, UpdateChambreDto } from './dto/create-chambre.dto';
 import { CreateReservationDto } from './dto/create-reservation.dto';
+import { CheckinExpressDto } from './dto/checkin-express.dto';
 import { QueryReservationDto } from './dto/query-reservation.dto';
 
 @Controller('hotel')
-@UseGuards(JwtAuthGuard)
+@Roles('admin', 'manager', 'receptionniste')
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class HotelController {
   constructor(private readonly hotelService: HotelService) {}
 
@@ -71,6 +75,11 @@ export class HotelController {
   @Post('reservations')
   createReservation(@Body() dto: CreateReservationDto) {
     return this.hotelService.createReservation(dto);
+  }
+
+  @Post('reservations/express')
+  checkinExpress(@Body() dto: CheckinExpressDto) {
+    return this.hotelService.checkinExpress(dto);
   }
 
   @Patch('reservations/:id/confirmer')

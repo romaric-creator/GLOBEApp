@@ -12,12 +12,15 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { SalleFeteService } from './salle-fete.service';
 import { CreateReservationSalleDto } from './dto/create-reservation-salle.dto';
 import { CreateTypeReservationDto } from './dto/create-type-reservation.dto';
 
 @Controller('salle-fete')
-@UseGuards(JwtAuthGuard)
+@Roles('admin', 'manager', 'receptionniste')
+@UseGuards(JwtAuthGuard, RolesGuard)
 export class SalleFeteController {
   constructor(private readonly salleFeteService: SalleFeteService) {}
 

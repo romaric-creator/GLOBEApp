@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Table, Button, Modal, Form, Select, InputNumber, DatePicker, Input, Tag, Space, App, Popconfirm, TimePicker, Row, Col, Empty, Descriptions, Divider, Spin, Dropdown } from 'antd';
-import { PlusOutlined, LoginOutlined, LogoutOutlined, UserAddOutlined, PrinterOutlined, CreditCardOutlined, EyeOutlined, DownloadOutlined } from '@ant-design/icons';
+import { PlusOutlined, LoginOutlined, LogoutOutlined, UserAddOutlined, PrinterOutlined, CreditCardOutlined, EyeOutlined, DownloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { exportToExcel, exportToPDF } from '../../utils/export';
 import { hotelApi } from '../../api/hotel';
 import { ticketsApi } from '../../api/caisse';
@@ -43,13 +43,13 @@ export default function ReservationsTab() {
   const { message, modal } = App.useApp();
   const { err } = useMsg();
   const queryClient = useQueryClient();
-  const [modalOpen, setModalOpen] = useState(false);
+  const [expressModalOpen, setExpressModalOpen] = useState(false);
   const [newClientOpen, setNewClientOpen] = useState(false);
   const [paiementsModalOpen, setPaiementsModalOpen] = useState(false);
   const [selectedReservationId, setSelectedReservationId] = useState<string | null>(null);
-  const [maxPersonnes, setMaxPersonnes] = useState<number | null>(null);
-  const [typeReservation, setTypeReservation] = useState<TypeReservation>('NUIT');
-  const [form] = Form.useForm();
+  const [expressType, setExpressType] = useState<TypeReservation>('NUIT');
+  const [expressMaxPersonnes, setExpressMaxPersonnes] = useState<number | null>(null);
+  const [expressForm] = Form.useForm();
   const [clientForm] = Form.useForm();
   const checkoutTargetRef = useRef<string | null>(null);
 
@@ -80,19 +80,6 @@ export default function ReservationsTab() {
     queryClient.invalidateQueries({ queryKey: ['chambres'] });
     queryClient.invalidateQueries({ queryKey: ['hotel-stats'] });
   };
-
-  const createMutation = useMutation({
-    mutationFn: hotelApi.createReservation,
-    onSuccess: () => {
-      message.success('Reservation creee');
-      setModalOpen(false);
-      form.resetFields();
-      setMaxPersonnes(null);
-      setTypeReservation('NUIT');
-      invalidateAll();
-    },
-    onError: (e: unknown) => err(e),
-  });
 
   const onError = (e: unknown) => err(e);
 
@@ -138,14 +125,27 @@ export default function ReservationsTab() {
     },
   });
 
+  const checkinExpressMutation = useMutation({
+    mutationFn: hotelApi.checkinExpress,
+    onSuccess: () => {
+      message.success('Check-in express effectue — client en séjour');
+      setExpressModalOpen(false);
+      expressForm.resetFields();
+      setExpressType('NUIT');
+      setExpressMaxPersonnes(null);
+      invalidateAll();
+    },
+    onError: (e: unknown) => err(e),
+  });
+
   const createClientMutation = useMutation({
     mutationFn: clientsApi.create,
     onSuccess: (res) => {
       message.success('Client cree');
       queryClient.invalidateQueries({ queryKey: ['clients'] });
-      form.setFieldValue('clientId', res.data.id);
+      expressForm.setFieldValue('expressClientId', res.data.id);
       setNewClientOpen(false);
-      setModalOpen(true);
+      setExpressModalOpen(true);
       clientForm.resetFields();
     },
     onError: (e: unknown) => err(e),
@@ -153,15 +153,9 @@ export default function ReservationsTab() {
 
   const chambresDisponibles = chambres?.filter((c: Chambre) => c.statut === 'DISPONIBLE') || [];
 
-  const chambresForType = chambresDisponibles.filter((c: Chambre) => {
-    if (typeReservation === 'SIESTE') return c.prixSieste != null;
-    if (typeReservation === 'SIESTE_PROLONGEE') return c.prixJournee != null;
-    return true;
-  });
-
   const getPrixLabel = (c: Chambre): string => {
-    if (typeReservation === 'SIESTE' && c.prixSieste) return `${Number(c.prixSieste).toLocaleString()} FCFA/sieste`;
-    if (typeReservation === 'SIESTE_PROLONGEE' && c.prixJournee) return `${Number(c.prixJournee).toLocaleString()} FCFA/sieste prolongee`;
+    if (expressType === 'SIESTE' && c.prixSieste) return `${Number(c.prixSieste).toLocaleString()} FCFA/sieste`;
+    if (expressType === 'SIESTE_PROLONGEE' && c.prixJournee) return `${Number(c.prixJournee).toLocaleString()} FCFA/sieste prolongee`;
     return `${Number(c.prixNuit).toLocaleString()} FCFA/nuit`;
   };
 
@@ -296,17 +290,10 @@ export default function ReservationsTab() {
     },
   ];
 
-  const closeModal = () => {
-    setModalOpen(false);
-    form.resetFields();
-    setMaxPersonnes(null);
-    setTypeReservation('NUIT');
-  };
-
   return (
     <>
       <div className="mb-3 flex items-center justify-between">
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setModalOpen(true)}>
+        <Button type="primary" icon={<PlusOutlined />} onClick={() => setExpressModalOpen(true)}>
           Nouvelle reservation
         </Button>
         <Dropdown menu={{
@@ -363,167 +350,140 @@ export default function ReservationsTab() {
 
       <Table dataSource={reservations || []} columns={columns} rowKey="id" loading={isLoading} size="small" />
 
+      {/* ── Modal Nouvelle réservation ─────────────────────────────────────── */}
       <Modal
         title="Nouvelle reservation"
-        open={modalOpen}
-        onCancel={closeModal}
-        onOk={() => form.submit()}
-        confirmLoading={createMutation.isPending}
-        width={520}
+        open={expressModalOpen}
+        onCancel={() => { setExpressModalOpen(false); expressForm.resetFields(); setExpressType('NUIT'); setExpressMaxPersonnes(null); }}
+        onOk={() => expressForm.submit()}
+        confirmLoading={checkinExpressMutation.isPending}
+        okText="Enregistrer"
+        width={560}
       >
         <Form
-          form={form}
+          form={expressForm}
           layout="vertical"
           onFinish={(values) => {
-            const dateArrivee = values.date.format('YYYY-MM-DD');
-            createMutation.mutate({
-              chambreId: values.chambreId,
-              clientId: values.clientId,
-              typeReservation,
+            const dateArrivee = values.expressDate.format('YYYY-MM-DD');
+            checkinExpressMutation.mutate({
+              chambreId: values.expressChambreId,
+              clientId: values.expressClientId,
+              typeReservation: expressType,
               dateArrivee,
-              nbPersonnes: values.nbPersonnes,
-              nbNuits: typeReservation === 'NUIT' ? (values.nbNuits ?? 1) : undefined,
-              heureArrivee: values.heureArrivee?.format('HH:mm') || undefined,
-              // SIESTE uniquement : heureDepart manuelle
-              heureDepart: typeReservation === 'SIESTE' ? values.heureDepart?.format('HH:mm') || undefined : undefined,
-              notes: values.notes || undefined,
+              nbPersonnes: values.expressNbPersonnes,
+              nbNuits: expressType === 'NUIT' ? (values.expressNbNuits ?? 1) : undefined,
+              heureArrivee: values.expressHeureArrivee?.format('HH:mm') || undefined,
+              heureDepart: expressType === 'SIESTE' ? values.expressHeureDepart?.format('HH:mm') || undefined : undefined,
+              notes: values.expressNotes || undefined,
+              montantPaye: values.montantPaye || 0,
+              moyenPaiement: values.moyenPaiement || 'ESPECES',
             });
           }}
         >
-          {/* Type de reservation */}
-          <Form.Item name="typeReservation" label="Type de sejour" initialValue="NUIT">
+          <Form.Item name="expressTypeReservation" label="Type de sejour" initialValue="NUIT">
             <Select
               options={[
-                { value: 'NUIT', label: 'Nuitee (12H-12H) — depart automatique lendemain 12h' },
-                { value: 'SIESTE', label: 'Sieste (2H) — heures libres en journee' },
-                { value: 'SIESTE_PROLONGEE', label: 'Sieste prolongee (22H-6H) — arrivee a partir de 22h' },
+                { value: 'NUIT', label: 'Nuitée (départ lendemain 12h)' },
+                { value: 'SIESTE', label: 'Sieste (heures libres)' },
+                { value: 'SIESTE_PROLONGEE', label: 'Sieste prolongée (22h → +8h)' },
               ]}
               onChange={(val: TypeReservation) => {
-                setTypeReservation(val);
-                form.setFieldValue('chambreId', undefined);
-                form.setFieldValue('heureArrivee', undefined);
-                form.setFieldValue('heureDepart', undefined);
-                setMaxPersonnes(null);
+                setExpressType(val);
+                expressForm.setFieldValue('expressChambreId', undefined);
+                setExpressMaxPersonnes(null);
               }}
             />
           </Form.Item>
 
-          {/* Chambre — filtrée selon le type */}
-          <Form.Item name="chambreId" label="Chambre" rules={[{ required: true }]}>
+          <Form.Item name="expressChambreId" label="Chambre" rules={[{ required: true }]}>
             <Select
               showSearch
               optionFilterProp="label"
-              notFoundContent={
-                <Empty
-                  description={
-                    typeReservation !== 'NUIT'
-                      ? `Aucune chambre avec tarif ${TYPE_LABELS[typeReservation].toLowerCase()} configuré`
-                      : 'Aucune chambre disponible'
-                  }
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                />
-              }
-              options={chambresForType.map((c: Chambre) => ({
-                value: c.id,
-                label: `${c.numero} - ${c.type} (${c.capacite} pers.) — ${getPrixLabel(c)}`,
-                capacite: c.capacite,
-              }))}
+              placeholder="Choisir une chambre disponible"
+              options={chambresDisponibles
+                .filter((c: Chambre) => {
+                  if (expressType === 'SIESTE') return c.prixSieste != null;
+                  if (expressType === 'SIESTE_PROLONGEE') return c.prixJournee != null;
+                  return true;
+                })
+                .map((c: Chambre) => ({
+                  value: c.id,
+                  label: `${c.numero} - ${c.type} (${c.capacite} pers.) — ${getPrixLabel(c)}`,
+                }))}
               onChange={(val) => {
                 const ch = chambresDisponibles.find((c: Chambre) => c.id === val);
-                if (ch) {
-                  setMaxPersonnes(ch.capacite);
-                  form.setFieldValue('nbPersonnes', Math.min(form.getFieldValue('nbPersonnes') || 1, ch.capacite));
-                }
+                if (ch) setExpressMaxPersonnes(ch.capacite);
               }}
             />
           </Form.Item>
 
-          {/* Client */}
-          <Form.Item label="Client" required style={{ marginBottom: 8 }}>
-            <div className="flex gap-2">
-              <Form.Item name="clientId" rules={[{ required: true, message: 'Client requis' }]} className="flex-1 mb-0">
-                <Select
-                  showSearch
-                  optionFilterProp="label"
-                  placeholder="Rechercher un client..."
-                  options={(clients || []).map((c: Client) => ({
-                    value: c.id,
-                    label: `${c.nom}${c.prenom ? ' ' + c.prenom : ''}`,
-                  }))}
-                />
-              </Form.Item>
-              <Button icon={<UserAddOutlined />} onClick={() => { setModalOpen(false); setNewClientOpen(true); }} title="Nouveau client" />
-            </div>
+          <Form.Item name="expressClientId" label="Client" rules={[{ required: true, message: 'Client requis' }]}>
+            <Select
+              showSearch
+              optionFilterProp="label"
+              placeholder="Rechercher un client..."
+              options={(clients || []).map((c: Client) => ({
+                value: c.id,
+                label: `${c.nom}${c.prenom ? ' ' + c.prenom : ''}`,
+              }))}
+            />
           </Form.Item>
 
-          {/* Date d'arrivée (toujours un DatePicker simple) */}
-          <Form.Item name="date" label="Date d'arrivee" rules={[{ required: true }]}>
-            <DatePicker className="w-full" placeholder="Selectionner la date" />
-          </Form.Item>
-
-          {/* Heure arrivée */}
           <Row gutter={12}>
-            <Col span={typeReservation === 'SIESTE' ? 12 : 24}>
-              <Form.Item
-                name="heureArrivee"
-                label={typeReservation === 'SIESTE_PROLONGEE' ? 'Heure arrivee (>= 22h00)' : 'Heure arrivee'}
-                rules={typeReservation !== 'NUIT' ? [{ required: true, message: 'Requis' }] : []}
-                extra={
-                  typeReservation === 'SIESTE_PROLONGEE'
-                    ? 'Depart automatique 8h apres (ex: 22h → 06h00)'
-                    : typeReservation === 'NUIT'
-                    ? 'Depart automatique le lendemain a 12h00'
-                    : undefined
-                }
-              >
-                <TimePicker
-                  format="HH:mm"
-                  className="w-full"
-                  minuteStep={15}
-                  placeholder={typeReservation === 'SIESTE_PROLONGEE' ? '22:00' : '14:00'}
-                  disabledTime={typeReservation === 'SIESTE_PROLONGEE' ? () => ({ disabledHours: () => Array.from({ length: 22 }, (_, i) => i) }) : undefined}
-                />
+            <Col span={12}>
+              <Form.Item name="expressDate" label="Date d'arrivée" rules={[{ required: true }]}>
+                <DatePicker className="w-full" />
               </Form.Item>
             </Col>
-            {typeReservation === 'SIESTE' && (
-              <Col span={12}>
-                <Form.Item
-                  name="heureDepart"
-                  label="Heure depart"
-                  dependencies={['heureArrivee']}
-                  rules={[
-                    { required: true, message: 'Requis' },
-                    ({ getFieldValue }: { getFieldValue: (name: string) => unknown }) => ({
-                      validator(_: unknown, value: { isAfter?: (d: unknown) => boolean } | null) {
-                        const debut = getFieldValue('heureArrivee');
-                        if (!value || !debut || value.isAfter?.(debut)) return Promise.resolve();
-                        return Promise.reject(new Error("L'heure de depart doit etre apres l'arrivee"));
-                      },
-                    }),
-                  ]}
-                >
-                  <TimePicker format="HH:mm" className="w-full" minuteStep={15} placeholder="16:00" />
+            <Col span={12}>
+              {expressType === 'NUIT' ? (
+                <Form.Item name="expressNbNuits" label="Nuits" initialValue={1} rules={[{ required: true }]}>
+                  <InputNumber min={1} max={30} className="w-full" />
                 </Form.Item>
-              </Col>
-            )}
+              ) : (
+                <Form.Item name="expressHeureArrivee" label="Heure arrivée" rules={[{ required: true }]}>
+                  <TimePicker format="HH:mm" className="w-full" minuteStep={15} />
+                </Form.Item>
+              )}
+            </Col>
           </Row>
 
-          {typeReservation === 'NUIT' && (
-            <Form.Item name="nbNuits" label="Nombre de nuits" initialValue={1} rules={[{ required: true }]}>
-              <InputNumber min={1} max={30} className="w-full" />
+          {expressType === 'SIESTE' && (
+            <Form.Item name="expressHeureDepart" label="Heure départ" rules={[{ required: true }]}>
+              <TimePicker format="HH:mm" className="w-full" minuteStep={15} />
             </Form.Item>
           )}
 
           <Form.Item
-            name="nbPersonnes"
-            label={maxPersonnes !== null ? `Nombre de personnes (max ${maxPersonnes})` : 'Nombre de personnes'}
-            rules={[{ required: true }]}
+            name="expressNbPersonnes"
+            label={expressMaxPersonnes ? `Nb personnes (max ${expressMaxPersonnes})` : 'Nb personnes'}
             initialValue={1}
+            rules={[{ required: true }]}
           >
-            <InputNumber min={1} max={maxPersonnes ?? undefined} disabled={maxPersonnes === null} className="w-full" />
+            <InputNumber min={1} max={expressMaxPersonnes ?? undefined} className="w-full" />
           </Form.Item>
 
-          <Form.Item name="notes" label="Notes">
+          <Divider orientation="left" style={{ fontSize: 13, color: '#52c41a' }}>Paiement à l'enregistrement</Divider>
+
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item name="montantPaye" label="Montant encaissé (FCFA)" initialValue={0}>
+                <InputNumber min={0} className="w-full" formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item name="moyenPaiement" label="Moyen de paiement" initialValue="ESPECES">
+                <Select options={[
+                  { value: 'ESPECES', label: 'Espèces' },
+                  { value: 'MOBILE_MONEY', label: 'Mobile Money (OM / MoMo)' },
+                  { value: 'CARTE', label: 'Carte' },
+                  { value: 'VIREMENT', label: 'Virement' },
+                ]} />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Form.Item name="expressNotes" label="Notes">
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
@@ -532,7 +492,7 @@ export default function ReservationsTab() {
       <Modal
         title="Nouveau client"
         open={newClientOpen}
-        onCancel={() => { setNewClientOpen(false); setModalOpen(true); clientForm.resetFields(); }}
+        onCancel={() => { setNewClientOpen(false); setExpressModalOpen(true); clientForm.resetFields(); }}
         onOk={() => clientForm.submit()}
         confirmLoading={createClientMutation.isPending}
         width={400}
