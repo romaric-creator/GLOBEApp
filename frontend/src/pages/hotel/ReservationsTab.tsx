@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Table, Button, Modal, Form, Select, InputNumber, DatePicker, Input, Tag, Space, App, Popconfirm, TimePicker, Row, Col, Empty, Descriptions, Divider, Spin, Dropdown } from 'antd';
-import { PlusOutlined, LoginOutlined, LogoutOutlined, UserAddOutlined, PrinterOutlined, CreditCardOutlined, EyeOutlined, DownloadOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { Table, Button, Modal, Form, Select, InputNumber, DatePicker, Input, Tag, Space, App, Popconfirm, TimePicker, Row, Col, Descriptions, Divider, Spin, Dropdown } from 'antd';
+import { PlusOutlined, LoginOutlined, LogoutOutlined, PrinterOutlined, CreditCardOutlined, EyeOutlined, DownloadOutlined } from '@ant-design/icons';
 import { exportToExcel, exportToPDF } from '../../utils/export';
 import { hotelApi } from '../../api/hotel';
 import { ticketsApi } from '../../api/caisse';
@@ -463,7 +463,7 @@ export default function ReservationsTab() {
             <InputNumber min={1} max={expressMaxPersonnes ?? undefined} className="w-full" />
           </Form.Item>
 
-          <Divider orientation="left" style={{ fontSize: 13, color: '#52c41a' }}>Paiement à l'enregistrement</Divider>
+          <Divider titlePlacement="left" style={{ fontSize: 13, color: '#52c41a' }}>Paiement à l'enregistrement</Divider>
 
           <Row gutter={12}>
             <Col span={12}>

@@ -20,17 +20,26 @@ const enginesPackage = JSON.parse(
 const version = enginesPackage.version;
 
 console.log(`📦 Prisma engines version: ${version}`);
-console.log('⬇️  Téléchargement des engines Windows...');
-
 const outputDir = resolve(backendDir, 'node_modules/@prisma/engines');
 
-await download({
-  binaries: {
-    'schema-engine': outputDir,
-    'query-engine': outputDir,
-  },
-  binaryTargets: ['windows'],
-  version,
-});
+import { existsSync } from 'fs';
 
-console.log('✅ Engines Windows téléchargés avec succès dans :', outputDir);
+const schemaExists = existsSync(resolve(outputDir, 'schema-engine-windows.exe'));
+const queryExists =
+  existsSync(resolve(outputDir, 'query_engine-windows.dll.node')) ||
+  existsSync(resolve(outputDir, 'query-engine-windows.exe'));
+
+if (schemaExists && queryExists) {
+  console.log('✅ Engines Windows déjà présents dans :', outputDir);
+} else {
+  console.log('⬇️  Téléchargement des engines Windows...');
+  await download({
+    binaries: {
+      'schema-engine': outputDir,
+      'query-engine': outputDir,
+    },
+    binaryTargets: ['windows'],
+    version,
+  });
+  console.log('✅ Engines Windows téléchargés avec succès dans :', outputDir);
+}
