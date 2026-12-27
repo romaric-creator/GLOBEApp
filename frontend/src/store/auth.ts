@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { syncSessionToDisk, clearPersistedSession } from '../utils/session';
 
 interface Permission {
   module: string;
@@ -36,12 +37,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isAuthenticated: !!localStorage.getItem('accessToken'),
   setUser: (user) => {
     localStorage.setItem('user', JSON.stringify(user));
+    syncSessionToDisk();
     set({ user, isAuthenticated: true });
   },
   logout: () => {
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('user');
+    clearPersistedSession();
     set({ user: null, isAuthenticated: false });
   },
   hasPermission: (module: string, action: string) => {

@@ -23,6 +23,7 @@
     "axios": "^1.19.0",
     "dayjs": "^1.11.21",
     "driver.js": "^1.8.0",
+    "electron-updater": "^6.8.11",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
     "react": "^19.2.8",
@@ -90,7 +91,8 @@
       "target": [
         "nsis"
       ],
-      "icon": "public/icon.ico"
+      "icon": "public/icon.ico",
+      "artifactName": "GLOBE-Manager-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -104,8 +106,15 @@
       "target": [
         "AppImage"
       ],
-      "icon": "public/logo.png"
+      "icon": "public/logo.png",
+      "artifactName": "GLOBE-Manager-${version}.${ext}"
     },
-    "publish": null
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "romaric-creator",
+        "repo": "GLOBEApp"
+      }
+    ]
   }
 }

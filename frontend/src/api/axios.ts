@@ -1,4 +1,5 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import { syncSessionToDisk, clearPersistedSession } from '../utils/session';
 
 function getBaseURL(): string {
   return (window as any).__GLOBE_API_URL__ ?? import.meta.env.VITE_API_BASE_URL ?? '/api';
@@ -39,6 +40,7 @@ function forceLogout() {
   localStorage.removeItem('accessToken');
   localStorage.removeItem('refreshToken');
   localStorage.removeItem('user');
+  clearPersistedSession();
   // Dispatch un event custom pour que AppLayout puisse réagir via React Router
   window.dispatchEvent(new CustomEvent('auth:logout'));
 }
@@ -80,6 +82,7 @@ api.interceptors.response.use(
       const { data } = await axios.post(`${getBaseURL()}/auth/refresh`, { refreshToken });
       localStorage.setItem('accessToken', data.accessToken);
       localStorage.setItem('refreshToken', data.refreshToken);
+      syncSessionToDisk();
       processQueue(null, data.accessToken);
       originalRequest.headers.Authorization = `Bearer ${data.accessToken}`;
       return api(originalRequest);

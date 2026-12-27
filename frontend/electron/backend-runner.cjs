@@ -309,7 +309,7 @@ class BackendRunner {
         DATABASE_URL: dbUrl,
         JWT_SECRET: config.jwt_secret || 'globe-jwt-secret-change-in-production',
         JWT_EXPIRES_IN: '1h',
-        JWT_REFRESH_EXPIRES_IN: '7d',
+        JWT_REFRESH_EXPIRES_IN: '30d',
         PORT: String(port),
         ALLOWED_ORIGINS: config.allowed_origins || '',
         REMOTE_DB_URL: config.remote_db_url || '',

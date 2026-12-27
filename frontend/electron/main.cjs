@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, Tray, Menu, dialog, session, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, dialog, session, shell, safeStorage } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -16,6 +17,67 @@ function writeLog(level, msg) {
     const line = `[${new Date().toISOString()}] [${level}] ${msg}\n`;
     fs.appendFileSync(getLogPath(), line);
   } catch {}
+}
+
+// Persistent auth session (tokens + user) stored under appData/GlobeManager/session.json
+function sessionFilePath() {
+  const dir = path.join(app.getPath('appData'), 'GlobeManager');
+  fs.mkdirSync(dir, { recursive: true });
+  return path.join(dir, 'session.json');
+}
+
+function readPersistedSession() {
+  try {
+    const raw = fs.readFileSync(sessionFilePath(), 'utf-8');
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.encrypted) {
+      if (!safeStorage.isEncryptionAvailable()) return null;
+      const decrypted = safeStorage.decryptString(Buffer.from(parsed.data, 'base64'));
+      return JSON.parse(decrypted);
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writePersistedSession(data) {
+  try {
+    if (!data || (!data.accessToken && !data.refreshToken)) {
+      return clearPersistedSession();
+    }
+    const json = JSON.stringify({
+      accessToken: data.accessToken ?? null,
+      refreshToken: data.refreshToken ?? null,
+      user: data.user ?? null,
+      updatedAt: new Date().toISOString(),
+    });
+    let payload;
+    if (safeStorage.isEncryptionAvailable()) {
+      payload = JSON.stringify({
+        encrypted: true,
+        data: safeStorage.encryptString(json).toString('base64'),
+      });
+    } else {
+      payload = json;
+    }
+    fs.writeFileSync(sessionFilePath(), payload, { mode: 0o600 });
+    return true;
+  } catch (e) {
+    writeLog('ERROR', `session-save: ${e?.message || e}`);
+    return false;
+  }
+}
+
+function clearPersistedSession() {
+  try {
+    const file = sessionFilePath();
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+    return true;
+  } catch (e) {
+    writeLog('ERROR', `session-clear: ${e?.message || e}`);
+    return false;
+  }
 }
 
 // Performance optimizations
@@ -143,6 +205,86 @@ function showMain() {
   }
 }
 
+let updateStatus = { state: 'idle', version: null, percent: 0, message: '' };
+
+function setUpdateStatus(patch) {
+  updateStatus = { ...updateStatus, ...patch };
+  const suffix = updateStatus.version ? ` v${updateStatus.version}` : '';
+  writeLog('STATUS', `updater [${updateStatus.state}]${suffix} ${updateStatus.message || ''}`.trim());
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('update-status', updateStatus);
+  }
+}
+
+function checkForUpdates() {
+  if (!app.isPackaged) return Promise.resolve({ ok: false, reason: 'dev' });
+  return autoUpdater
+    .checkForUpdates()
+    .then(() => ({ ok: true, currentVersion: app.getVersion(), status: updateStatus }))
+    .catch((e) => {
+      setUpdateStatus({ state: 'error', message: e?.message || String(e) });
+      return { ok: false, error: e?.message || String(e) };
+    });
+}
+
+function setupAutoUpdater() {
+  if (!app.isPackaged) {
+    writeLog('STATUS', 'Auto-update désactivé en mode développement');
+    return;
+  }
+
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+
+  autoUpdater.on('checking-for-update', () => {
+    setUpdateStatus({ state: 'checking', percent: 0, message: 'Recherche de mise à jour...' });
+  });
+
+  autoUpdater.on('update-available', (info) => {
+    setUpdateStatus({ state: 'available', version: info.version, percent: 0, message: `Version ${info.version} disponible, téléchargement...` });
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(2);
+  });
+
+  autoUpdater.on('update-not-available', () => {
+    setUpdateStatus({ state: 'up-to-date', message: `Vous utilisez déjà la dernière version (v${app.getVersion()}).` });
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
+  });
+
+  autoUpdater.on('download-progress', (progress) => {
+    const percent = Math.round(progress.percent || 0);
+    setUpdateStatus({ state: 'downloading', percent, message: `Téléchargement de la mise à jour... ${percent}%` });
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(percent / 100);
+  });
+
+  autoUpdater.on('update-downloaded', async (info) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
+    setUpdateStatus({ state: 'downloaded', version: info.version, percent: 100, message: `Version ${info.version} prête à être installée.` });
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
+    const { response } = await dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'Mise à jour disponible',
+      message: `La version ${info.version} est prête à être installée.`,
+      detail: 'Redémarrez l\'application pour terminer la mise à jour.',
+      buttons: ['Redémarrer maintenant', 'Plus tard'],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (response === 0) {
+      app.isQuitting = true;
+      if (backendRunner) backendRunner.stop();
+      autoUpdater.quitAndInstall(false, true);
+    }
+  });
+
+  autoUpdater.on('error', (err) => {
+    setUpdateStatus({ state: 'error', message: err?.message || String(err) });
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(-1);
+  });
+
+  checkForUpdates();
+  setInterval(() => { checkForUpdates(); }, 6 * 60 * 60 * 1000).unref?.();
+}
+
 function healthCheck(url) {
   return new Promise((resolve) => {
     const req = http.get(url, { timeout: 3000 }, (res) => {
@@ -258,6 +400,7 @@ async function startup() {
   }
 
   showMain();
+  setupAutoUpdater();
 }
 
 // IPC handlers
@@ -278,6 +421,11 @@ ipcMain.handle('get-server-url', () => {
   return `http://localhost:${c.port || 3001}`;
 });
 ipcMain.handle('get-version', () => app.getVersion());
+ipcMain.handle('session-get', () => readPersistedSession());
+ipcMain.handle('session-save', (_e, data) => writePersistedSession(data));
+ipcMain.handle('session-clear', () => clearPersistedSession());
+ipcMain.handle('check-for-updates', () => checkForUpdates());
+ipcMain.handle('get-update-status', () => ({ packaged: app.isPackaged, currentVersion: app.getVersion(), ...updateStatus }));
 ipcMain.handle('get-log-path', () => getLogPath());
 ipcMain.handle('get-log-content', () => {
   try { return fs.readFileSync(getLogPath(), 'utf-8'); } catch { return ''; }

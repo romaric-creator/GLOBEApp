@@ -36,7 +36,7 @@ jobs:
           npm install @rolldown/binding-win32-x64-msvc lightningcss-win32-x64-msvc @tailwindcss/oxide-win32-x64-msvc --no-save
           npx tsc -b
           npx vite build
-          npx electron-builder --win
+          npx electron-builder --win --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -44,7 +44,10 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: windows-installer
-          path: frontend/release/*.exe
+          path: |
+            frontend/release/*.exe
+            frontend/release/*.exe.blockmap
+            frontend/release/latest.yml
           retention-days: 1
 
   build-linux:
@@ -76,7 +79,7 @@ jobs:
           npm ci
           npx tsc -b
           npx vite build
-          npx electron-builder --linux
+          npx electron-builder --linux --publish never
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -84,7 +87,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: linux-appimage
-          path: frontend/release/*.AppImage
+          path: |
+            frontend/release/*.AppImage
+            frontend/release/latest-linux.yml
           retention-days: 1
 
   publish-release:

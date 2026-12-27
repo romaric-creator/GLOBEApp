@@ -15,6 +15,7 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 @Injectable()
 export class AuthService {
   private readonly MAX_TENTATIVES = 5;
+  private readonly SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
   constructor(
     private prisma: PrismaService,
@@ -72,7 +73,7 @@ export class AuthService {
         refreshToken: tokens.refreshToken,
         ip,
         userAgent,
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        expiresAt: new Date(Date.now() + this.SESSION_TTL_MS),
       },
     });
 
@@ -162,7 +163,12 @@ export class AuthService {
       include: { user: { include: { role: true } } },
     });
 
-    if (!session || session.expiresAt < new Date()) {
+    if (!session) {
+      throw new UnauthorizedException('Session expiree');
+    }
+
+    if (session.expiresAt < new Date()) {
+      await this.prisma.session.delete({ where: { id: session.id } }).catch(() => undefined);
       throw new UnauthorizedException('Session expiree');
     }
 
@@ -184,7 +190,7 @@ export class AuthService {
       data: {
         accessToken: tokens.accessToken,
         refreshToken: tokens.refreshToken,
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        expiresAt: new Date(Date.now() + this.SESSION_TTL_MS),
       },
     });
 
@@ -233,7 +239,7 @@ export class AuthService {
         expiresIn: this.configService.get('JWT_EXPIRES_IN') || '15m',
       }),
       this.jwtService.signAsync(payload, {
-        expiresIn: this.configService.get('JWT_REFRESH_EXPIRES_IN') || '7d',
+        expiresIn: this.configService.get('JWT_REFRESH_EXPIRES_IN') || '30d',
       }),
     ]);
 

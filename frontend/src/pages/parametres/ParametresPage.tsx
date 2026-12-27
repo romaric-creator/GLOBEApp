@@ -1248,12 +1248,38 @@ function TabServeur() {
 
 function TabAbout() {
   const [version, setVersion] = useState('1.0.0');
+  const [updateStatus, setUpdateStatus] = useState<any>(null);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     const api = eAPI();
     if (!api) return;
     api.getVersion().then(setVersion).catch(() => {});
+    api.getUpdateStatus?.().then(setUpdateStatus).catch(() => {});
+    api.onUpdateStatus?.((status: any) => setUpdateStatus(status));
   }, []);
+
+  const handleCheckUpdates = async () => {
+    const api = eAPI();
+    if (!api?.checkForUpdates) return;
+    setChecking(true);
+    try {
+      const res = await api.checkForUpdates();
+      if (res?.reason === 'dev') {
+        setUpdateStatus({ state: 'error', message: 'Mise à jour indisponible en mode développement.' });
+      } else if (res?.status) {
+        setUpdateStatus(res.status);
+      } else if (res?.error) {
+        setUpdateStatus({ state: 'error', message: res.error });
+      }
+    } catch (e: any) {
+      setUpdateStatus({ state: 'error', message: e?.message || 'Erreur lors de la vérification' });
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const updaterBusy = checking || updateStatus?.state === 'checking' || updateStatus?.state === 'downloading';
 
   return (
     <Row gutter={[16, 16]}>
@@ -1270,6 +1296,31 @@ function TabAbout() {
               ) : (
                 <Tag icon={<GlobalOutlined />} color="cyan">Navigateur web</Tag>
               )}
+            </Descriptions.Item>
+            <Descriptions.Item label="Mises à jour">
+              <Space direction="vertical" size={4}>
+                <Button
+                  size="small"
+                  icon={<SyncOutlined spin={updaterBusy} />}
+                  onClick={handleCheckUpdates}
+                  disabled={!isDesktop || updaterBusy}
+                >
+                  Vérifier les mises à jour
+                </Button>
+                {updateStatus?.message && (
+                  <Text
+                    type={
+                      updateStatus.state === 'error'
+                        ? 'danger'
+                        : updateStatus.state === 'up-to-date'
+                          ? 'success'
+                          : 'secondary'
+                    }
+                  >
+                    {updateStatus.message}
+                  </Text>
+                )}
+              </Space>
             </Descriptions.Item>
             <Descriptions.Item label="Licence">© 2026 GLOBE Résidence Meublée</Descriptions.Item>
           </Descriptions>
